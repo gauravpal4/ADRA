@@ -1,0 +1,6 @@
+@Agent.Backend_HostAddress = http://localhost:5186
+
+GET {{Agent.Backend_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

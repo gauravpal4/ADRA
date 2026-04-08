@@ -1,5 +1,6 @@
 using Agent.Backend.Configuration;
 using Agent.Backend.Repositories;
+using Agent.Backend.Services;
 using Microsoft.Extensions.Options;
 
 namespace Agent.Backend.Extensions;
@@ -77,10 +78,9 @@ public static class ServiceCollectionExtensions
     /// </summary>
     public static IServiceCollection AddAdraServices(this IServiceCollection services)
     {
-        // TODO: Add services when implemented
-        // services.AddScoped<IGatekeeperService, GatekeeperService>();
-        // services.AddScoped<IRollbackService, RollbackService>();
-        // services.AddHostedService<MonitoringBackgroundService>();
+        services.AddScoped<IGatekeeperService, GatekeeperService>();
+        services.AddScoped<IRollbackService, RollbackService>();
+        services.AddHostedService<MonitoringBackgroundService>();
 
         return services;
     }

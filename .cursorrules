@@ -1,0 +1,280 @@
+# Cursor IDE Rules for ADRA Project
+
+# Project Context
+You are working on ADRA (Autonomous Database Reliability Agent), an enterprise-grade AI system that autonomously monitors SQL Server performance and proposes optimizations using multi-agent AI.
+
+# Technology Stack
+- Backend: C# 12 / .NET 8 / Semantic Kernel / SignalR
+- Frontend: React 18 / TypeScript 5 / Vite / Tailwind CSS
+- Database: SQL Server 2019+ / T-SQL
+- AI: Azure OpenAI (GPT-4 Turbo)
+
+# Code Style Guidelines
+
+## C# (.NET 8)
+
+### File-scoped namespaces
+namespace Agent.Backend.Services;
+
+### Use primary constructors (C# 12)
+public class MonitorService(ILogger<MonitorService> logger, ISqlClient sqlClient)
+{
+    public async Task<HealthStatus> CheckHealthAsync() => 
+        await sqlClient.PingAsync();
+}
+
+### Async/await
+- Always return Task/Task<T>, never void (except event handlers)
+- Use CancellationToken parameters
+- Suffix async methods with "Async"
+
+### Nullable reference types
+#nullable enable
+public async Task<QueryStats?> GetStatsAsync(string queryId)
+{
+    ArgumentNullException.ThrowIfNull(queryId);
+    return await _db.QuerySingleOrDefaultAsync<QueryStats>(sql, new { queryId });
+}
+
+### Dependency Injection
+- Use constructor injection
+- Prefer interfaces over concrete types
+- Register services with appropriate lifetime (Scoped, Singleton, Transient)
+
+### Error Handling
+- Use specific exceptions (ArgumentNullException, InvalidOperationException)
+- Log errors with structured logging (Serilog)
+- Return Result<T> pattern for business logic errors
+
+## React + TypeScript
+
+### Arrow function components
+export const AgentThoughtStream: React.FC = () => {
+  const [thoughts, setThoughts] = useState<Thought[]>([]);
+
+  useEffect(() => {
+    // Side effects here
+  }, []);
+
+  return <div>{/* JSX */}</div>;
+};
+
+### Hooks order
+1. useState
+2. useEffect
+3. Custom hooks
+4. Event handlers
+5. Render
+
+### Early returns
+if (isLoading) return <Spinner />;
+if (error) return <ErrorMessage error={error} />;
+
+### Semantic HTML
+Use <main>, <nav>, <section>, <article> instead of generic <div>
+
+### Accessibility
+- Add aria-labels
+- Use semantic button elements (not <div onClick>)
+- Support keyboard navigation
+
+## T-SQL
+
+### Explicit column lists
+SELECT 
+    qs.query_id,
+    qs.total_cpu_time,
+    qs.total_logical_reads
+FROM sys.dm_exec_query_stats qs;
+
+### Parameterized queries
+EXEC sp_executesql 
+    N'SELECT * FROM Orders WHERE CustomerId = @id',
+    N'@id INT',
+    @id = @CustomerId;
+
+### Performance hints
+CREATE NONCLUSTERED INDEX IX_Orders_CustomerId
+ON dbo.Orders(CustomerId)
+WITH (ONLINE = ON, MAXDOP = 4);
+
+# Anti-Patterns to Avoid
+
+## C#
+- ? Magic strings (use constants/enums)
+- ? God objects (single responsibility principle)
+- ? Inline SQL (use stored procedures or Dapper)
+- ? Synchronous I/O (always use async)
+- ? Swallowing exceptions (log or re-throw)
+
+## React
+- ? Prop drilling (use Zustand/Context)
+- ? Missing keys in lists
+- ? Mutating state directly
+- ? useEffect without dependencies
+- ? Hardcoded strings (use i18n or constants)
+
+## SQL
+- ? SELECT *
+- ? Non-parameterized queries (SQL injection risk)
+- ? DELETE/UPDATE without WHERE
+- ? Missing indexes on foreign keys
+- ? Implicit conversions
+
+# Commit Message Format
+
+Use Conventional Commits:
+
+feat(agents): add Safety Agent validation
+fix(signalr): prevent memory leak in hub
+docs(readme): update installation steps
+refactor(api): extract proposal service
+test(agents): add DBA Agent unit tests
+chore(deps): upgrade Semantic Kernel to 1.5.0
+
+# Testing Requirements
+
+## Unit Tests (xUnit)
+[Fact]
+public async Task DBAAgent_ShouldProposeIndex_WhenTableScanDetected()
+{
+    // Arrange
+    var mockPlugin = new Mock<IDatabaseMonitorPlugin>();
+    mockPlugin.Setup(p => p.GetTopExpensiveQueriesAsync())
+        .ReturnsAsync("[Table Scan on Orders]");
+
+    // Act
+    var kernel = BuildKernel(mockPlugin.Object);
+    var result = await kernel.InvokeAsync("DBA", "Analyze slow queries");
+
+    // Assert
+    Assert.Contains("CREATE INDEX", result);
+}
+
+## Integration Tests
+- Test end-to-end workflows
+- Use TestContainers for SQL Server
+- Mock external APIs (OpenAI)
+
+# Security Checklist
+
+Before committing:
+- [ ] All SQL queries are parameterized
+- [ ] API endpoints have authentication
+- [ ] Secrets are in user-secrets or Key Vault
+- [ ] Input validation on all user-facing fields
+- [ ] CORS configured (not AllowAnyOrigin)
+- [ ] Audit logging for all TSQL executions
+
+# Performance Targets
+
+- Agent response time: < 5 seconds (P95)
+- SignalR latency: < 100ms
+- DMV query time: < 500ms
+- Frontend bundle size: < 500KB (gzipped)
+- API response time: < 200ms (P95)
+
+# Documentation Requirements
+
+When adding new features:
+1. Update relevant .md files (README, AGENTS, API spec)
+2. Add XML comments for public APIs
+3. Include usage examples
+4. Update OpenAPI/Swagger docs
+
+# File Organization
+
+## Backend
+/src/Agent.Backend
+??? Agents/              # Semantic Kernel agents
+??? Plugins/             # Kernel functions
+??? Services/            # Business logic
+??? Repositories/        # Data access
+??? Controllers/         # REST API
+??? Hubs/                # SignalR
+??? Models/              # DTOs
+
+## Frontend
+/src/Agent.Frontend
+??? components/          # React components
+??? hooks/               # Custom hooks
+??? stores/              # Zustand stores
+??? services/            # API clients
+??? types/               # TypeScript types
+
+## Database
+/src/Agent.Database
+??? schema/              # Table definitions
+??? stored-procedures/   # T-SQL procedures
+??? views/               # Database views
+??? migrations/          # DbUp scripts
+
+# Code Review Checklist
+
+Before requesting review:
+- [ ] Code follows style guidelines
+- [ ] Tests added and passing
+- [ ] No console.log or Debug.WriteLine
+- [ ] Error handling implemented
+- [ ] Documentation updated
+- [ ] Security checklist complete
+- [ ] No hardcoded values (use configuration)
+- [ ] Performance targets met
+
+# AI Assistant Guidelines
+
+When generating code:
+1. Follow SOLID principles
+2. Write self-documenting code
+3. Add minimal comments (only for complex logic)
+4. Use existing patterns from codebase
+5. Reference architecture.md for design decisions
+6. Check api_spec.md for API contracts
+7. Verify data_model.md for database schema
+
+# Debugging
+
+- Backend logs: Serilog ? Application Insights
+- Frontend logs: Browser DevTools ? Network ? WS (SignalR)
+- SQL queries: SQL Server Profiler or Extended Events
+- Agent thoughts: SignalR ThoughtStream or AgentThoughts table
+
+# Resources
+
+- Semantic Kernel: https://learn.microsoft.com/semantic-kernel/
+- SQL Server DMVs: https://learn.microsoft.com/sql/relational-databases/system-dynamic-management-views/
+- SignalR: https://learn.microsoft.com/aspnet/core/signalr/
+- React TypeScript: https://react-typescript-cheatsheet.netlify.app/
+
+# Project-Specific Rules
+
+## Agent Prompts
+- Never use SELECT * in proposals
+- Always include rollback SQL
+- Estimate performance impact quantitatively
+- One optimization per proposal (no batching)
+
+## Safety Agent
+- Never allow DROP TABLE/DATABASE
+- Reject DELETE/UPDATE without WHERE
+- Flag indexes on tables > 1GB
+- Block non-parameterized queries
+
+## SignalR Events
+- Prefix event names with entity (ThoughtReceived, ProposalCreated)
+- Include timestamp in all events
+- Use strongly-typed hub methods
+
+## Database
+- All tables must have CreatedAt/UpdatedAt
+- Use UTC for all timestamps (DATETIME2)
+- Add indexes on foreign keys
+- Use varchar for code, nvarchar for user text
+
+# When in Doubt
+
+1. Check existing code for patterns
+2. Refer to architecture.md
+3. Follow Microsoft docs for .NET/SQL
+4. Ask for clarification before proceeding
+5. Write code you'd be proud to show in an interview

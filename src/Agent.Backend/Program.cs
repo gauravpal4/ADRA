@@ -1,4 +1,4 @@
-using Agent.Backend.Repositories;
+using Agent.Backend.Extensions;
 using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -12,6 +12,9 @@ Log.Logger = new LoggerConfiguration()
     .CreateLogger();
 
 builder.Host.UseSerilog();
+
+// Add ADRA configuration
+builder.Services.AddAdraConfiguration(builder.Configuration);
 
 // Add services to the container
 builder.Services.AddControllers();
@@ -47,30 +50,11 @@ builder.Services.AddSignalR();
 builder.Services.AddHealthChecks()
     .AddCheck("self", () => Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckResult.Healthy());
 
-// Register Repositories (TODO: Move to Extensions/ServiceCollectionExtensions.cs)
-var metadataConnectionString = builder.Configuration.GetConnectionString("Metadata")
-    ?? throw new InvalidOperationException("Metadata connection string not found");
+// Register ADRA repositories
+builder.Services.AddAdraRepositories();
 
-var productionConnectionString = builder.Configuration.GetConnectionString("Production")
-    ?? throw new InvalidOperationException("Production connection string not found");
-
-builder.Services.AddScoped<IPendingActionsRepository>(_ =>
-    new PendingActionsRepository(metadataConnectionString));
-
-builder.Services.AddScoped<IExecutionLogRepository>(_ =>
-    new ExecutionLogRepository(metadataConnectionString));
-
-builder.Services.AddScoped<IPerformanceMetricsRepository>(_ =>
-    new PerformanceMetricsRepository(metadataConnectionString));
-
-builder.Services.AddScoped<IAgentThoughtsRepository>(_ =>
-    new AgentThoughtsRepository(metadataConnectionString));
-
-builder.Services.AddScoped<IAuditLogRepository>(_ =>
-    new AuditLogRepository(metadataConnectionString));
-
-builder.Services.AddScoped<IDatabaseMonitorRepository>(_ =>
-    new DatabaseMonitorRepository(productionConnectionString));
+// Register ADRA services (business logic)
+builder.Services.AddAdraServices();
 
 var app = builder.Build();
 

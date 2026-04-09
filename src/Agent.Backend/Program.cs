@@ -56,6 +56,9 @@ builder.Services.AddAdraRepositories();
 // Register ADRA services (business logic)
 builder.Services.AddAdraServices();
 
+// Register Semantic Kernel plugins
+builder.Services.AddAdraPlugins();
+
 var app = builder.Build();
 
 // Configure the HTTP request pipeline

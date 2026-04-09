@@ -1,6 +1,7 @@
 using Agent.Backend.Configuration;
 using Agent.Backend.Repositories;
 using Agent.Backend.Services;
+using Agent.Backend.Plugins;
 using Microsoft.Extensions.Options;
 
 namespace Agent.Backend.Extensions;
@@ -81,6 +82,18 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IGatekeeperService, GatekeeperService>();
         services.AddScoped<IRollbackService, RollbackService>();
         services.AddHostedService<MonitoringBackgroundService>();
+
+        return services;
+    }
+
+    /// <summary>
+    /// Registers all Semantic Kernel plugins for AI agents.
+    /// </summary>
+    public static IServiceCollection AddAdraPlugins(this IServiceCollection services)
+    {
+        services.AddScoped<DatabaseMonitorPlugin>();
+        services.AddScoped<ProposalPlugin>();
+        services.AddScoped<SchemaAnalysisPlugin>();
 
         return services;
     }

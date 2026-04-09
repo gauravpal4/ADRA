@@ -2,6 +2,7 @@ using Agent.Backend.Configuration;
 using Agent.Backend.Repositories;
 using Agent.Backend.Services;
 using Agent.Backend.Plugins;
+using Agent.Backend.Agents;
 using Microsoft.Extensions.Options;
 
 namespace Agent.Backend.Extensions;
@@ -94,6 +95,18 @@ public static class ServiceCollectionExtensions
         services.AddScoped<DatabaseMonitorPlugin>();
         services.AddScoped<ProposalPlugin>();
         services.AddScoped<SchemaAnalysisPlugin>();
+
+        return services;
+    }
+
+    /// <summary>
+    /// Registers all AI agents (requires OpenAI configuration).
+    /// </summary>
+    public static IServiceCollection AddAdraAgents(this IServiceCollection services)
+    {
+        services.AddScoped<DBAAgent>();
+        services.AddScoped<SafetyAgent>();
+        services.AddScoped<OrchestratorAgent>();
 
         return services;
     }

@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ADRA SignalR Test Client</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        h1 {
+            color: #333;
+            margin-top: 0;
+        }
+        h2 {
+            color: #666;
+            border-bottom: 2px solid #4CAF50;
+            padding-bottom: 10px;
+        }
+        .status {
+            padding: 10px;
+            border-radius: 4px;
+            margin: 10px 0;
+        }
+        .status.connected {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .status.disconnected {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        button {
+            background: #4CAF50;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+            font-size: 14px;
+        }
+        button:hover {
+            background: #45a049;
+        }
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+        #thoughts {
+            max-height: 500px;
+            overflow-y: auto;
+            border: 1px solid #ddd;
+            padding: 10px;
+            background: #fafafa;
+            border-radius: 4px;
+        }
+        .thought {
+            padding: 10px;
+            margin: 5px 0;
+            border-left: 4px solid #4CAF50;
+            background: white;
+            border-radius: 4px;
+        }
+        .thought .header {
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+        .thought .timestamp {
+            font-size: 12px;
+            color: #888;
+        }
+        .thought .content {
+            margin-top: 5px;
+            font-size: 14px;
+        }
+        .thought.observation { border-left-color: #2196F3; }
+        .thought.thought { border-left-color: #FF9800; }
+        .thought.action { border-left-color: #4CAF50; }
+        .thought.validation { border-left-color: #9C27B0; }
+        .controls {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>?? ADRA SignalR Test Client</h1>
+        <div id="status" class="status disconnected">
+            Status: Disconnected
+        </div>
+    </div>
+
+    <div class="container">
+        <h2>Controls</h2>
+        <div class="controls">
+            <button id="connectBtn" onclick="connect()">Connect</button>
+            <button id="disconnectBtn" onclick="disconnect()" disabled>Disconnect</button>
+            <button id="subscribeAllBtn" onclick="subscribeToAll()" disabled>Subscribe to All</button>
+            <button id="getRecentBtn" onclick="getRecent()" disabled>Get Recent Thoughts</button>
+            <button id="simulateBtn" onclick="simulateWorkflow()" disabled>Simulate Workflow</button>
+            <button id="clearBtn" onclick="clearThoughts()">Clear Display</button>
+        </div>
+    </div>
+
+    <div class="container">
+        <h2>Agent Thoughts Stream</h2>
+        <div id="thoughts"></div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.0/signalr.min.js"></script>
+    <script>
+        const hubUrl = "http://localhost:5186/hubs/thoughtstream";
+        let connection = null;
+
+        function updateStatus(connected) {
+            const statusEl = document.getElementById('status');
+            const connectBtn = document.getElementById('connectBtn');
+            const disconnectBtn = document.getElementById('disconnectBtn');
+            const subscribeAllBtn = document.getElementById('subscribeAllBtn');
+            const getRecentBtn = document.getElementById('getRecentBtn');
+            const simulateBtn = document.getElementById('simulateBtn');
+
+            if (connected) {
+                statusEl.className = 'status connected';
+                statusEl.textContent = `Status: Connected (${new Date().toLocaleTimeString()})`;
+                connectBtn.disabled = true;
+                disconnectBtn.disabled = false;
+                subscribeAllBtn.disabled = false;
+                getRecentBtn.disabled = false;
+                simulateBtn.disabled = false;
+            } else {
+                statusEl.className = 'status disconnected';
+                statusEl.textContent = 'Status: Disconnected';
+                connectBtn.disabled = false;
+                disconnectBtn.disabled = true;
+                subscribeAllBtn.disabled = true;
+                getRecentBtn.disabled = true;
+                simulateBtn.disabled = true;
+            }
+        }
+
+        function addThought(thought) {
+            const thoughtsDiv = document.getElementById('thoughts');
+            const thoughtEl = document.createElement('div');
+            thoughtEl.className = `thought ${thought.thoughtType || 'observation'}`;
+
+            const timestamp = new Date(thought.timestamp).toLocaleTimeString();
+
+            thoughtEl.innerHTML = `
+                <div class="header">
+                    ${getEmoji(thought.thoughtType)} ${thought.agentName} - ${thought.thoughtType}
+                    ${thought.proposalId ? `(Proposal #${thought.proposalId})` : ''}
+                </div>
+                <div class="content">${thought.content}</div>
+                <div class="timestamp">${timestamp}</div>
+            `;
+
+            thoughtsDiv.insertBefore(thoughtEl, thoughtsDiv.firstChild);
+
+            // Auto-scroll to top
+            thoughtsDiv.scrollTop = 0;
+        }
+
+        function getEmoji(thoughtType) {
+            switch(thoughtType?.toLowerCase()) {
+                case 'observation': return '??';
+                case 'thought': return '??';
+                case 'action': return '??';
+                case 'validation': return '?';
+                default: return '??';
+            }
+        }
+
+        function addMessage(message, type = 'info') {
+            const thoughtsDiv = document.getElementById('thoughts');
+            const msgEl = document.createElement('div');
+            msgEl.className = 'thought';
+            msgEl.innerHTML = `
+                <div class="content">${message}</div>
+                <div class="timestamp">${new Date().toLocaleTimeString()}</div>
+            `;
+            thoughtsDiv.insertBefore(msgEl, thoughtsDiv.firstChild);
+        }
+
+        async function connect() {
+            try {
+                connection = new signalR.HubConnectionBuilder()
+                    .withUrl(hubUrl)
+                    .withAutomaticReconnect()
+                    .configureLogging(signalR.LogLevel.Information)
+                    .build();
+
+                // Set up event handlers
+                connection.on("Connected", (data) => {
+                    console.log("Connected:", data);
+                    addMessage(`? ${data.message}`);
+                });
+
+                connection.on("NewThought", (thought) => {
+                    console.log("New thought:", thought);
+                    addThought(thought);
+                });
+
+                connection.on("RecentThoughts", (data) => {
+                    console.log("Recent thoughts:", data);
+                    addMessage(`?? Loaded ${data.count} recent thoughts`);
+                    data.thoughts.forEach(thought => addThought(thought));
+                });
+
+                connection.on("Subscribed", (data) => {
+                    console.log("Subscribed:", data);
+                    addMessage(`?? ${data.message}`);
+                });
+
+                connection.on("WorkflowEvent", (event) => {
+                    console.log("Workflow event:", event);
+                    addMessage(`?? Event: ${event.eventType}`);
+                });
+
+                connection.on("ProposalStatusChanged", (status) => {
+                    console.log("Status changed:", status);
+                    addMessage(`?? Proposal #${status.proposalId}: ${status.oldStatus} ? ${status.newStatus}`);
+                });
+
+                connection.on("Error", (error) => {
+                    console.error("Hub error:", error);
+                    addMessage(`? Error: ${error.message}`);
+                });
+
+                connection.onreconnecting(() => {
+                    addMessage("?? Reconnecting...");
+                });
+
+                connection.onreconnected(() => {
+                    addMessage("? Reconnected!");
+                    updateStatus(true);
+                });
+
+                connection.onclose(() => {
+                    updateStatus(false);
+                    addMessage("? Connection closed");
+                });
+
+                await connection.start();
+                console.log("SignalR connected");
+                updateStatus(true);
+            } catch (err) {
+                console.error("Connection error:", err);
+                addMessage(`? Connection failed: ${err.message}`);
+                updateStatus(false);
+            }
+        }
+
+        async function disconnect() {
+            if (connection) {
+                await connection.stop();
+                connection = null;
+                updateStatus(false);
+            }
+        }
+
+        async function subscribeToAll() {
+            if (connection) {
+                await connection.invoke("SubscribeToAllThoughts");
+            }
+        }
+
+        async function getRecent() {
+            if (connection) {
+                await connection.invoke("GetRecentThoughts", 20);
+            }
+        }
+
+        async function simulateWorkflow() {
+            try {
+                const response = await fetch('http://localhost:5186/api/test/simulate-workflow', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
+                });
+                const result = await response.json();
+                console.log("Workflow simulation:", result);
+                addMessage(`?? ${result.message}`);
+            } catch (err) {
+                console.error("Simulation error:", err);
+                addMessage(`? Simulation failed: ${err.message}`);
+            }
+        }
+
+        function clearThoughts() {
+            document.getElementById('thoughts').innerHTML = '';
+        }
+
+        // Auto-connect on load
+        window.addEventListener('load', () => {
+            console.log("Page loaded, ready to connect");
+        });
+    </script>
+</body>
+</html>

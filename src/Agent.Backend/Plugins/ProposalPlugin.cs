@@ -1,6 +1,8 @@
 using System.ComponentModel;
 using Agent.Backend.Models;
 using Agent.Backend.Repositories;
+using Agent.Backend.Hubs;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.SemanticKernel;
 
 namespace Agent.Backend.Plugins;
@@ -13,15 +15,18 @@ public class ProposalPlugin
 {
     private readonly IPendingActionsRepository _proposalRepository;
     private readonly IAgentThoughtsRepository _thoughtsRepository;
+    private readonly IHubContext<ThoughtStreamHub> _hubContext;
     private readonly ILogger<ProposalPlugin> _logger;
 
     public ProposalPlugin(
         IPendingActionsRepository proposalRepository,
         IAgentThoughtsRepository thoughtsRepository,
+        IHubContext<ThoughtStreamHub> hubContext,
         ILogger<ProposalPlugin> logger)
     {
         _proposalRepository = proposalRepository;
         _thoughtsRepository = thoughtsRepository;
+        _hubContext = hubContext;
         _logger = logger;
     }
 
@@ -220,6 +225,9 @@ public class ProposalPlugin
             };
 
             var thoughtId = await _thoughtsRepository.CreateAsync(thought);
+
+            // Broadcast to SignalR clients
+            await _hubContext.BroadcastThoughtAsync(thought);
 
             _logger.LogInformation(
                 "Recorded {ThoughtType} from {AgentName}: {Content}",

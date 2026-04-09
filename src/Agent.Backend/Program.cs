@@ -1,5 +1,7 @@
 using Agent.Backend.Extensions;
 using Serilog;
+using Agent.Backend.Hubs;
+using Agent.Backend.Middleware;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -59,9 +61,17 @@ builder.Services.AddAdraServices();
 // Register Semantic Kernel plugins
 builder.Services.AddAdraPlugins();
 
+// Register AI agents (requires OpenAI API key in user-secrets)
+builder.Services.AddAdraAgents();
+
 var app = builder.Build();
 
 // Configure the HTTP request pipeline
+
+// 1. Exception handling (must be first!)
+app.UseExceptionHandlingMiddleware();
+
+// 2. Development-specific middleware
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
@@ -76,7 +86,14 @@ app.UseHttpsRedirection();
 
 app.UseCors("AllowFrontend");
 
+// 3. Request/Response logging
+app.UseRequestResponseLogging();
+
+// 4. Serilog request logging
 app.UseSerilogRequestLogging();
+
+// 5. Rate limiting (protect OpenAI API and database)
+app.UseRateLimiting();
 
 app.UseAuthorization();
 
@@ -85,8 +102,8 @@ app.MapControllers();
 // Map Health Check endpoint
 app.MapHealthChecks("/health");
 
-// Map SignalR hubs (will be added later)
-// app.MapHub<ThoughtStreamHub>("/hubs/thoughtstream");
+// Map SignalR hub for real-time agent thoughts
+app.MapHub<ThoughtStreamHub>("/hubs/thoughtstream");
 
 Log.Information("ADRA Backend API starting up...");
 

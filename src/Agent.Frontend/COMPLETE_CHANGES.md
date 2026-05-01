@@ -14,13 +14,24 @@
 3. **VISUAL_SHOWCASE.md** - Interactive component gallery
 4. **THEME_SYSTEM.md** - Complete theme system documentation
 5. **THEME_COMPARISON.md** - Dark vs Light theme comparison
-6. **COMPLETE_CHANGES.md** - This summary document
+6. **QUADRANT_LAYOUT.md** - Quadrant-based agent view documentation
+7. **COMPLETE_CHANGES.md** - This summary document
 
 ---
 
 ## ? Key Visual Improvements
 
-### 1. **?? Dual Theme System (NEW!)**
+### 1. **?? Quadrant Layout (LATEST!)**
+- **4-Quadrant Grid**: Each agent displays in its own dedicated space
+- **Simultaneous Monitoring**: See all agents working at once
+- **Color-Coded Borders**: Blue (DBA), Purple (Safety), Green (Orchestrator), Gray (Other)
+- **Latest 5 Thoughts**: Each quadrant shows most recent activity
+- **Independent Scrolling**: Each quadrant manages its own content
+- **Empty States**: Clear indicators when agents haven't started yet
+- **At-a-Glance Overview**: Better workflow and coordination visualization
+- **Improved Space Efficiency**: More information visible without scrolling
+
+### 2. **?? Dual Theme System**
 - **Dark Mode**: Professional dark theme (default)
 - **Light Mode**: Clean bright theme for daytime use
 - **Toggle Button**: Sun/Moon icon in header

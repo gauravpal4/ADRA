@@ -21,29 +21,16 @@ const getEmoji = (thoughtType: string) => {
   }
 };
 
-const getAgentColor = (agentName: string) => {
+const getAgentIcon = (agentName: string) => {
   switch (agentName?.toLowerCase()) {
     case 'dba':
-      return 'border-blue-500 bg-blue-500/5';
+      return <Activity className="w-5 h-5" />;
     case 'safety':
-      return 'border-purple-500 bg-purple-500/5';
+      return <CheckCircle className="w-5 h-5" />;
     case 'orchestrator':
-      return 'border-green-500 bg-green-500/5';
+      return <Brain className="w-5 h-5" />;
     default:
-      return 'border-slate-600 bg-slate-700/20';
-  }
-};
-
-const getAgentNameColor = (agentName: string) => {
-  switch (agentName?.toLowerCase()) {
-    case 'dba':
-      return 'text-blue-400';
-    case 'safety':
-      return 'text-purple-400';
-    case 'orchestrator':
-      return 'text-green-400';
-    default:
-      return 'text-slate-400';
+      return <Eye className="w-5 h-5" />;
   }
 };
 
@@ -54,6 +41,83 @@ const formatTimestamp = (timestamp: string) => {
     minute: '2-digit',
     second: '2-digit',
   });
+};
+
+// Agent Quadrant Component
+const AgentQuadrant = ({ 
+  agentName, 
+  thoughts, 
+  color 
+}: { 
+  agentName: string; 
+  thoughts: AgentThought[]; 
+  color: string;
+}) => {
+  const agentThoughts = thoughts.filter(t => t.agentName.toLowerCase() === agentName.toLowerCase());
+  const latestThoughts = agentThoughts.slice(-5).reverse(); // Show last 5 thoughts
+
+  return (
+    <div className="h-full flex flex-col border rounded-lg" style={{
+      borderColor: `var(--window-border)`,
+      background: 'var(--thought-bg)'
+    }}>
+      {/* Quadrant Header */}
+      <div className={`p-3 border-b flex items-center gap-2 ${color}`} style={{
+        borderColor: `var(--window-border)`
+      }}>
+        {getAgentIcon(agentName)}
+        <span className="font-bold text-sm">{agentName}</span>
+        <span className="ml-auto text-xs theme-text-tertiary bg-slate-700/30 px-2 py-0.5 rounded">
+          {agentThoughts.length}
+        </span>
+      </div>
+
+      {/* Quadrant Content */}
+      <div className="flex-1 overflow-auto p-2 space-y-2">
+        {latestThoughts.length === 0 ? (
+          <div className="flex items-center justify-center h-full">
+            <div className="text-center text-xs theme-text-tertiary">
+              <div className="mb-2 opacity-30">
+                {getAgentIcon(agentName)}
+              </div>
+              <p>No thoughts yet</p>
+            </div>
+          </div>
+        ) : (
+          latestThoughts.map((thought, index) => (
+            <div
+              key={thought.id}
+              className="p-2 rounded border-l-2 bg-slate-800/20 hover:bg-slate-800/40 transition-all"
+              style={{ 
+                borderLeftColor: thought.agentName.toLowerCase() === 'dba' ? '#3b82f6' :
+                                 thought.agentName.toLowerCase() === 'safety' ? '#a78bfa' :
+                                 thought.agentName.toLowerCase() === 'orchestrator' ? '#10b981' : '#64748b',
+                animationDelay: `${index * 0.05}s`
+              }}
+            >
+              <div className="flex items-center gap-2 mb-1">
+                {getEmoji(thought.thoughtType)}
+                <span className="text-xs theme-text-secondary">
+                  {thought.thoughtType}
+                </span>
+                {thought.proposalId && (
+                  <span className="text-xs px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-400 border border-blue-500/30">
+                    #{thought.proposalId}
+                  </span>
+                )}
+                <span className="ml-auto text-xs theme-text-tertiary">
+                  {formatTimestamp(thought.timestamp).split(':').slice(0, 2).join(':')}
+                </span>
+              </div>
+              <div className="text-xs theme-text-primary leading-relaxed line-clamp-3">
+                {thought.content}
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+    </div>
+  );
 };
 
 export const ThoughtStream = ({ thoughts }: ThoughtStreamProps) => {
@@ -72,7 +136,7 @@ export const ThoughtStream = ({ thoughts }: ThoughtStreamProps) => {
         </span>
       </div>
 
-      <div className="terminal-content flex-1 overflow-auto">
+      <div className="terminal-content flex-1 overflow-hidden p-2">
         {thoughts.length === 0 ? (
           <div className="flex items-center justify-center h-full theme-text-tertiary">
             <div className="text-center animate-fade-in">
@@ -99,37 +163,37 @@ export const ThoughtStream = ({ thoughts }: ThoughtStreamProps) => {
             </div>
           </div>
         ) : (
-          <div className="space-y-3">
-            {thoughts.map((thought, index) => (
-              <div
-                key={thought.id}
-                className={`thought-item ${getAgentColor(thought.agentName)}`}
-                style={{ animationDelay: `${index * 0.05}s` }}
-              >
-                <div className="flex items-center gap-2 mb-2 flex-wrap">
-                  <div className="flex items-center gap-2">
-                    {getEmoji(thought.thoughtType)}
-                    <span className={`font-bold text-sm ${getAgentNameColor(thought.agentName)}`}>
-                      {thought.agentName}
-                    </span>
-                  </div>
-                  <span className="text-xs px-2 py-0.5 rounded theme-text-secondary border" style={{backgroundColor: 'var(--thought-bg)', borderColor: 'var(--window-border)'}}>
-                    {thought.thoughtType}
-                  </span>
-                  {thought.proposalId && (
-                    <span className="text-xs px-2 py-0.5 rounded bg-blue-500/20 text-blue-400 border border-blue-500/30">
-                      Proposal #{thought.proposalId}
-                    </span>
-                  )}
-                  <span className="ml-auto text-xs theme-text-tertiary">
-                    {formatTimestamp(thought.timestamp)}
-                  </span>
-                </div>
-                <div className="text-sm theme-text-primary pl-6 leading-relaxed">
-                  {thought.content}
-                </div>
-              </div>
-            ))}
+          /* 2x2 Grid Layout for Agents */
+          <div className="grid grid-cols-2 gap-3 h-full">
+            {/* Top Left - DBA Agent */}
+            <AgentQuadrant 
+              agentName="DBA" 
+              thoughts={thoughts} 
+              color="text-blue-400"
+            />
+
+            {/* Top Right - Safety Agent */}
+            <AgentQuadrant 
+              agentName="Safety" 
+              thoughts={thoughts} 
+              color="text-purple-400"
+            />
+
+            {/* Bottom Left - Orchestrator */}
+            <AgentQuadrant 
+              agentName="Orchestrator" 
+              thoughts={thoughts} 
+              color="text-green-400"
+            />
+
+            {/* Bottom Right - Other/Unknown Agents */}
+            <AgentQuadrant 
+              agentName="Other" 
+              thoughts={thoughts.filter(t => 
+                !['dba', 'safety', 'orchestrator'].includes(t.agentName.toLowerCase())
+              )} 
+              color="text-slate-400"
+            />
           </div>
         )}
       </div>
